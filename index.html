@@ -1,0 +1,1744 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BluetoothでSOS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Shippori+Mincho+B1:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bone:#f3e6c8;
+  --gold:#c9a45c;
+  --sig:#6fd8ff;
+  --red:#ff3b4e;
+  --serif:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
+  --cin:"Cinzel","Trajan Pro",serif;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;scroll-snap-type:y proximity}
+body{
+  font-family:var(--serif);
+  font-weight:500;
+  color:var(--bone);
+  background:#0a0816;
+  line-height:1.6;
+  font-size:clamp(1rem,1.9vw,1.2rem);
+}
+#bg{
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  background:radial-gradient(ellipse 80% 25% at 50% 100%,rgba(242,196,107,.35),transparent 70%),
+             linear-gradient(#070b1a 0%,#14173a 45%,#34264a 78%,#5a3a4a 100%);
+}
+#bg svg{position:absolute;bottom:0;left:0;width:100%;height:60vh}
+#hud{
+  position:fixed;
+  top:0;left:0;right:0;
+  z-index:10;
+  padding:.7rem 4vw;
+  font-family:var(--cin),var(--serif);
+  font-size:.85rem;
+  letter-spacing:.12em;
+  background:linear-gradient(rgba(10,8,6,.9),transparent);
+}
+#line{position:fixed;top:0;left:0;height:3px;width:0;background:var(--gold);z-index:11}
+section{
+  min-height:100vh;
+  scroll-snap-align:start;
+  padding:9vh 5vw 3vh;
+  max-width:70rem;
+  margin:0 auto;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:1.2rem;
+}
+h1{
+  font-family:var(--cin),var(--serif);
+  font-weight:700;
+  font-size:clamp(2.2rem,7.5vw,5.4rem);
+  line-height:1.2;
+  letter-spacing:.04em;
+  text-shadow:0 4px 24px #000;
+}
+h2{
+  display:flex;
+  align-items:baseline;
+  gap:.8rem;
+  font-weight:800;
+  font-size:clamp(1.5rem,4vw,2.6rem);
+  line-height:1.4;
+  text-shadow:0 3px 18px #000;
+}
+.no{font-family:var(--cin);font-size:1.5em;color:var(--gold);line-height:1}
+h2.bigname{
+  display:block;
+  font-family:var(--cin),var(--serif);
+  font-size:clamp(2rem,7vw,4.6rem);
+  line-height:1.15;
+  letter-spacing:.04em;
+}
+.abbr{
+  display:block;
+  font-family:var(--serif);
+  font-size:clamp(1.1rem,2.6vw,1.6rem);
+  color:var(--gold);
+  margin-top:.3rem;
+}
+.btn{
+  font:inherit;
+  font-weight:800;
+  color:#1b1209;
+  background:var(--gold);
+  border:0;
+  padding:.35rem 1.5rem;
+  cursor:pointer;
+  clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);
+  transition:background .15s ease,transform .1s ease;
+}
+.btn:hover{background:#e3c27d}
+.btn:active{transform:translateY(2px)}
+.btn:focus-visible{outline:3px solid var(--sig);outline-offset:3px}
+
+.frame{
+  position:relative;
+  width:min(100%,calc((88vh - var(--rsv,5.5rem))*1.6));
+  width:min(100%,calc((88dvh - var(--rsv,5.5rem))*1.6));
+  margin:0 auto;
+  aspect-ratio:16/10;
+  border:1px solid var(--gold);
+  outline:1px solid rgba(201,164,92,.35);
+  outline-offset:6px;
+  background:linear-gradient(rgba(10,8,6,.58),rgba(10,8,6,.86));
+  overflow:hidden;
+}
+.frame canvas{position:absolute;inset:0;width:100%;height:100%}
+
+section#s5,section#s6{max-width:78rem}
+.row{display:flex;align-items:center;justify-content:center;gap:1.6rem}
+#f5{
+  width:min(calc(min(100vw,70rem) - 10vw),calc((88vh - 5.5rem)*1.6));
+  width:min(calc(min(100vw,70rem) - 10vw),calc((88dvh - 5.5rem)*1.6));
+  flex:0 1 auto;
+  min-width:0;
+}
+.ctl{display:flex;flex-direction:column;gap:1rem;align-items:center;flex:none}
+.sosx{
+  width:5rem;height:5rem;border-radius:50%;
+  background:#ff3b4e;color:#fff;
+  font-family:var(--cin);font-weight:700;font-size:1.5rem;
+  border:4px solid #ffb0b8;cursor:pointer;
+  box-shadow:0 0 22px rgba(255,59,78,.6);
+  animation:glow 1.6s ease-in-out infinite;
+}
+.sosx:hover{background:#ff5566}
+.sosx:active{transform:translateY(3px)}
+.sosx:focus-visible{outline:3px solid var(--sig);outline-offset:4px}
+.sosx:disabled{background:#5a2a32;box-shadow:none;cursor:default;opacity:.7;transform:none;animation:none}
+@keyframes glow{50%{box-shadow:0 0 44px 10px rgba(255,59,78,.85)}}
+
+.bt{position:relative;width:11rem;height:11rem;display:grid;place-items:center}
+.bt svg{
+  width:6rem;height:6rem;fill:none;stroke:var(--sig);
+  stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+  filter:drop-shadow(0 0 8px var(--sig));
+}
+.bt i{
+  position:absolute;inset:25%;
+  border:2px solid var(--sig);border-radius:50%;
+  opacity:0;animation:rip 2.4s ease-out infinite;
+}
+.bt i:nth-child(3){animation-delay:.8s}
+.bt i:nth-child(4){animation-delay:1.6s}
+@keyframes rip{0%{transform:scale(.6);opacity:.9}100%{transform:scale(2);opacity:0}}
+
+/* Section 6: 全8ルート実験パネル */
+#s6{--rsv:9.6rem}
+.s6-meta{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:.55rem 1.2rem;
+  padding:.55rem 1rem;
+  border:1px solid rgba(201,164,92,.4);
+  background:rgba(12,10,24,.76);
+  font-size:clamp(.82rem,1.38vw,.96rem);
+}
+.s6-meta-left{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}
+.s6-badge{
+  font-family:var(--cin),var(--serif);
+  font-weight:700;
+  font-size:.82em;
+  letter-spacing:.08em;
+  padding:.18rem .65rem;
+  background:var(--gold);
+  color:#150f08;
+}
+.s6-badge.ng{background:#ff3b4e;color:#fff}
+.s6-status{
+  display:inline-flex;
+  align-items:center;
+  gap:.4rem;
+  font-size:.86em;
+  color:var(--sig);
+}
+.s6-status.ng{color:#ff7b88}
+.s6-wait{
+  font-size:.84em;
+  color:var(--gold);
+}
+.s6-controls{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:.65rem;
+}
+.route-grid{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:.45rem;
+  flex:1 1 36rem;
+}
+.r-pill{
+  font-family:var(--serif);
+  font-size:clamp(.74rem,1.25vw,.88rem);
+  font-weight:500;
+  color:var(--bone);
+  background:rgba(16,13,30,.78);
+  border:1px solid rgba(201,164,92,.35);
+  padding:.4rem .55rem;
+  text-align:left;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:.35rem;
+  transition:border-color .15s,background .15s,color .15s;
+}
+.r-pill:hover{border-color:var(--gold);background:rgba(201,164,92,.14)}
+.r-pill:focus-visible{outline:2px solid var(--sig);outline-offset:2px}
+.r-pill.active{
+  border-color:var(--sig);
+  background:rgba(111,216,255,.16);
+  color:#fff;
+  font-weight:800;
+  box-shadow:inset 0 0 12px rgba(111,216,255,.22);
+}
+.r-pill.active.ng{
+  border-color:#ff3b4e;
+  background:rgba(255,59,78,.2);
+  color:#ffd6da;
+  box-shadow:inset 0 0 12px rgba(255,59,78,.28);
+}
+.r-tag{
+  font-family:var(--cin);
+  font-size:.75em;
+  color:var(--gold);
+  flex:none;
+}
+.r-pill.ng .r-tag{color:#ff7b88}
+.s6-btns{
+  display:flex;
+  align-items:center;
+  gap:.5rem;
+  flex:none;
+}
+.btn-sm{
+  font:inherit;
+  font-size:.85rem;
+  font-weight:800;
+  color:var(--bone);
+  background:rgba(20,16,38,.85);
+  border:1px solid var(--gold);
+  padding:.38rem .9rem;
+  cursor:pointer;
+  transition:background .15s,color .15s;
+}
+.btn-sm:hover{background:var(--gold);color:#150f08}
+.btn-sm:focus-visible{outline:2px solid var(--sig);outline-offset:2px}
+
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .bt i,.sosx{animation:none}
+}
+@media (max-width:720px){
+  .route-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:600px){
+  .row{flex-wrap:wrap}
+  #f5{
+    width:min(100%,calc((88vh - 12rem)*.8));
+    width:min(100%,calc((88dvh - 12rem)*.8));
+  }
+  .frame{
+    aspect-ratio:4/5;
+    width:min(100%,calc((88vh - var(--rsv,5.5rem))*.8));
+    width:min(100%,calc((88dvh - var(--rsv,5.5rem))*.8));
+  }
+  #s6{--rsv:13.2rem}
+}
+</style>
+</head>
+<body>
+<div id="bg"><svg id="sk" viewBox="0 0 1600 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg></div>
+<div id="line"></div>
+<div id="hud">BluetoothでSOS</div>
+
+<section><h1>BluetoothでSOS</h1></section>
+
+<section>
+  <h2><span class="no">1</span>普段のネットワークが繋がっている</h2>
+  <div class="frame"><canvas id="c1" aria-label="1階から4階までの建物断面図で、基地局からYohゼミ室・4Fエントランス・2Fエレベータ前・さつき入口の4人へ緑の波線でネットワークがつながっている"></canvas></div>
+</section>
+
+<section>
+  <h2><span class="no">2</span>地震が起きている</h2>
+  <div class="frame"><canvas id="c2" aria-label="地震で建物の各部屋が揺れ、中の4人が慌てている"></canvas></div>
+</section>
+
+<section>
+  <h2><span class="no">3</span>ネットワークが繋がらない</h2>
+  <div class="frame"><canvas id="c3" aria-label="基地局の電波が外壁で跳ね返されて消え、ネットワークが繋がらない"></canvas></div>
+</section>
+
+<section>
+  <h2 class="bigname">Bluetooth Low Energy<span class="abbr">略して「BLE」</span></h2>
+  <div class="bt" aria-hidden="true"><i></i><i></i><i></i>
+    <svg viewBox="-12 -14 24 28"><path d="M-6 -6 L6 6 L0 12 L0 -12 L6 -6 L-6 6"/></svg></div>
+</section>
+
+<section>
+  <h2><span class="no">4</span>SOSボタンを押す</h2>
+  <div class="frame"><canvas id="c4" aria-label="Yohゼミ室のスマホ画面でSOSボタンを押すと、赤い波が広がる"></canvas></div>
+</section>
+
+<section id="s5">
+  <h2><span class="no">5</span>Bluetoothでつながる</h2>
+  <div class="row">
+    <div class="frame" id="f5"><canvas id="c5" aria-label="SOSの赤い波がYohゼミ室から4Fエントランス・2Fエレベータ前・さつき入口の4人へ水色の波で伝わっていく"></canvas></div>
+    <div class="ctl">
+      <button class="sosx" id="sosgo" aria-label="SOSボタンを押す">SOS</button>
+      <button class="btn" id="replay">リセット</button>
+    </div>
+  </div>
+</section>
+
+<section id="s6">
+  <h2><span class="no">6</span>Bluetoothで届く場所・届かない場所</h2>
+
+  <div class="s6-meta">
+    <div class="s6-meta-left">
+      <span id="r6-badge" class="s6-badge">ROUTE 01 / 08</span>
+      <strong id="r6-title">エントランス１F</strong>
+      <span id="r6-status" class="s6-status">● 信号到達（接続成功）</span>
+    </div>
+    <span id="r6-wait" class="s6-wait">経路: Yohゼミ室 → ４Fエントランス → ２Fエレベータ前 → エントランス１F</span>
+  </div>
+
+  <div class="frame" id="f6">
+    <canvas id="c6" aria-label="Yohゼミ室から4Fエントランス・2Fエレベータ前を経由して1階各地点へ電波が届く8ルートの連続アニメーション"></canvas>
+  </div>
+
+  <div class="s6-controls">
+    <div class="route-grid" id="route-grid"></div>
+    <div class="s6-btns">
+      <button type="button" class="btn-sm" id="r6-toggle">一時停止</button>
+      <button type="button" class="btn" id="r6-restart">最初から</button>
+    </div>
+  </div>
+</section>
+
+<script>
+(function(){
+  var reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  var GREEN = '#5be37d', CYAN = '#6fd8ff', RED = '#ff3b4e', BONE = '#f3e6c8', GOLD = '#c9a45c', ORG = '#ffb36b', GRAY = '#6b6580';
+
+  /* スクロール進捗バー */
+  var line = document.getElementById('line');
+  addEventListener('scroll', function(){
+    var m = document.documentElement.scrollHeight - innerHeight;
+    line.style.width = (m > 0 ? scrollY / m * 100 : 0) + '%';
+  }, {passive: true});
+
+  /* 街の背景シルエット */
+  (function(){
+    var seed = 7;
+    function rnd(){ seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    var L = [
+      {c:'#1c1a36', h:[140,300], w:[40,90], p:.16, k:'#9a88b0'},
+      {c:'#13102a', h:[100,260], w:[50,110], p:.28, k:'#f2c46b'},
+      {c:'#0a0816', h:[50,170], w:[60,130], p:.34, k:'#ffd98a'}
+    ], o = '';
+    L.forEach(function(l){
+      for(var x = -20; x < 1620;){
+        var w = l.w[0] + rnd() * (l.w[1] - l.w[0]),
+            h = l.h[0] + rnd() * (l.h[1] - l.h[0]),
+            top = 400 - h;
+        o += '<rect x="'+x.toFixed(0)+'" y="'+top.toFixed(0)+'" width="'+w.toFixed(0)+'" height="'+h.toFixed(0)+'" fill="'+l.c+'"/>';
+        if(rnd() < .25) o += '<rect x="'+(x+w/2-1).toFixed(0)+'" y="'+(top-22).toFixed(0)+'" width="2" height="22" fill="'+l.c+'"/>';
+        for(var wx = x + 8; wx < x + w - 10; wx += 14){
+          for(var wy = top + 10; wy < 392; wy += 18){
+            if(rnd() < l.p) o += '<rect x="'+wx.toFixed(0)+'" y="'+wy.toFixed(0)+'" width="6" height="8" fill="'+l.k+'" opacity="'+(.35+rnd()*.5).toFixed(2)+'"/>';
+          }
+        }
+        x += w + rnd() * 8;
+      }
+    });
+    document.getElementById('sk').innerHTML = o;
+  })();
+
+  /* ---------- 共通描画ユーティリティ ---------- */
+  function ease(x){ x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); }
+  function rr(c, x, y, w, h, r){
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+  function fit(cv, c){
+    var d = devicePixelRatio || 1, r = cv.getBoundingClientRect();
+    cv.width = r.width * d;
+    cv.height = r.height * d;
+    c.setTransform(d, 0, 0, d, 0, 0);
+    return r;
+  }
+  function player(frame, init, step, still){
+    var vis = false, raf = 0, t0 = 0, tp = 0, started = false;
+    function loop(now){
+      if(!vis){ raf = 0; return; }
+      step(now - t0);
+      raf = requestAnimationFrame(loop);
+    }
+    function start(){
+      cancelAnimationFrame(raf);
+      init();
+      if(reduce){ still(); return; }
+      vis = true;
+      t0 = performance.now();
+      raf = requestAnimationFrame(loop);
+    }
+    if(reduce) start();
+    else new IntersectionObserver(function(es){
+      if(es[0].isIntersecting){
+        if(!started){ started = true; start(); }
+        else if(!vis){ vis = true; t0 += performance.now() - tp; raf = requestAnimationFrame(loop); }
+      } else if(vis){
+        vis = false;
+        tp = performance.now();
+      }
+    }, {threshold: .45}).observe(frame);
+    return {
+      start: start,
+      wake: function(){
+        if(reduce) return;
+        if(!started){ started = true; start(); }
+        else if(!vis){ vis = true; t0 += performance.now() - tp; raf = requestAnimationFrame(loop); }
+      }
+    };
+  }
+
+  function stick(c, x, y, h, col, mode, t, ph, glow){
+    var hr = h * .12, neck = y - h * .26, hip = y + h * .1, foot = y + h * .5, sh = neck + h * .04, sw = Math.sin(ph) * h * .16;
+    c.save();
+    c.strokeStyle = col; c.fillStyle = col;
+    c.lineWidth = Math.max(1.8, h * .07); c.lineCap = 'round';
+    if(glow){ c.shadowColor = col; c.shadowBlur = 14; }
+    c.beginPath(); c.arc(x, y - h * .38, hr, 0, 7); c.fill();
+    c.beginPath(); c.moveTo(x, neck); c.lineTo(x, hip);
+    if(mode === 'panic'){
+      var j = Math.sin(t * .05 + ph) * h * .07;
+      c.moveTo(x, sh); c.lineTo(x - h * .26, y - h * .5 + j);
+      c.moveTo(x, sh); c.lineTo(x + h * .26, y - h * .5 - j);
+      c.moveTo(x, hip); c.lineTo(x - h * .16, foot);
+      c.moveTo(x, hip); c.lineTo(x + h * .16, foot);
+    } else {
+      c.moveTo(x, sh); c.lineTo(x - h * .1 + sw * .6, y + h * .02);
+      c.moveTo(x, sh); c.lineTo(x + h * .1 - sw * .6, y + h * .02);
+      c.moveTo(x, hip); c.lineTo(x - h * .04 + sw, foot);
+      c.moveTo(x, hip); c.lineTo(x + h * .04 - sw, foot);
+    }
+    c.stroke();
+    c.restore();
+  }
+
+  function rune(c, x, y, u, col, glow){
+    c.save();
+    c.strokeStyle = col; c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = u * .45;
+    if(glow){ c.shadowColor = col; c.shadowBlur = 10; }
+    c.beginPath();
+    c.moveTo(x - u * .9, y - u * .9); c.lineTo(x + u * .9, y + u * .9);
+    c.lineTo(x, y + u * 1.8); c.lineTo(x, y - u * 1.8);
+    c.lineTo(x + u * .9, y - u * .9); c.lineTo(x - u * .9, y + u * .9);
+    c.stroke();
+    c.restore();
+  }
+
+  function icon(c, x, y, u, type){
+    var i;
+    c.save(); c.lineCap = 'round';
+    if(type === 'ok' || type === 'ng'){
+      var hs = [.8, 1.4, 2.0];
+      c.fillStyle = type === 'ok' ? GREEN : GRAY;
+      for(i = 0; i < 3; i++) c.fillRect(x - u * 1.6 + i * u * 1.2, y + u - hs[i] * u, u * .8, hs[i] * u);
+      if(type === 'ng'){
+        c.strokeStyle = RED; c.lineWidth = u * .5;
+        c.beginPath();
+        c.moveTo(x - u * 1.8, y - u * 1.4); c.lineTo(x + u * 1.8, y + u * 1.2);
+        c.moveTo(x + u * 1.8, y - u * 1.4); c.lineTo(x - u * 1.8, y + u * 1.2);
+        c.stroke();
+      }
+    } else if(type === 'warn'){
+      c.fillStyle = ORG;
+      c.beginPath(); c.moveTo(x, y - u * 1.8); c.lineTo(x + u * 1.8, y + u * 1.2); c.lineTo(x - u * 1.8, y + u * 1.2); c.closePath(); c.fill();
+      c.fillStyle = '#2a1a0a'; c.font = '800 ' + (u * 2) + 'px serif'; c.textAlign = 'center'; c.fillText('!', x, y + u * 1.0);
+    } else if(type === 'sos'){
+      c.fillStyle = RED;
+      c.beginPath(); c.arc(x, y, u * 1.8, 0, 7); c.fill();
+      c.fillStyle = '#fff'; c.font = '800 ' + (u * 1.9) + 'px Cinzel,serif'; c.textAlign = 'center'; c.fillText('!', x, y + u * .7);
+    } else if(type === 'ble'){
+      rune(c, x, y, u, CYAN, true);
+    }
+    c.restore();
+  }
+
+  function figure(c, m, off, t, o){
+    var x = m.cx + off + (o.jx || 0),
+        y = m.cy + (o.dy || 0),
+        h = m.h,
+        px = x + h * .3,
+        py = y - h * .04,
+        pw = h * .13,
+        ph = h * .22;
+    stick(c, x, y, h, o.col, o.mode || 'walk', t, o.ph || 0, o.glow);
+    c.save();
+    c.fillStyle = '#120f22'; c.strokeStyle = BONE; c.lineWidth = 1.2;
+    rr(c, px - pw / 2, py - ph / 2, pw, ph, 2); c.fill(); c.stroke();
+    c.fillStyle = o.pc || GRAY;
+    c.shadowColor = o.pc || 'transparent';
+    c.shadowBlur = o.pc && o.pc !== GRAY ? 8 : 0;
+    c.fillRect(px - pw * .32, py - ph * .32, pw * .64, ph * .5);
+    c.restore();
+    icon(c, x, y - h * .74, h * .09, o.icon);
+  }
+
+  function wavy(c, ax, ay, bx, by, u0, u1, amp, wl, ph, col, alpha, lw, taper){
+    var dx = bx - ax, dy = by - ay, L = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / L, ny = dx / L, N = 44, k;
+    c.save();
+    c.strokeStyle = col; c.globalAlpha = Math.max(0, alpha); c.lineWidth = lw; c.lineCap = 'round';
+    c.shadowColor = col; c.shadowBlur = 8;
+    c.beginPath();
+    for(k = 0; k <= N; k++){
+      var f = k / N, u = u0 + (u1 - u0) * f, env = taper ? Math.sin(Math.PI * f) : 1,
+          w = amp * env * Math.sin(u * L / wl * 6.2832 - ph);
+      var px = ax + dx * u + nx * w, py = ay + dy * u + ny * w;
+      if(k === 0) c.moveTo(px, py); else c.lineTo(px, py);
+    }
+    c.stroke();
+    c.restore();
+  }
+
+  /* ============================================================================
+   * Research Commons 建築断面図（無彩色・ダーク＆ゴールド線画モデル）
+   * 論理座標系: 680x480
+   * ============================================================================ */
+  var ROOM_DEFS = [
+    // [id, x, y, w, h, floorIndex(0=4F..3=1F), linesOfText, subText, isDeadzone]
+    ['daikyoshitsu', 40, 345, 90, 55, 3, ['大教室'], '', false],
+    ['learning_hall', 130, 260, 170, 140, 3, ['Learning Hall'], '', false],
+    ['lounge', 130, 190, 70, 70, 1, ['Lounge'], '', false],
+    ['project_room', 130, 120, 70, 70, 0, ['Project', 'Room'], '', false],
+    ['research_commons', 200, 120, 100, 140, 1, ['Research', 'Commons'], '(3-4F吹抜け)', false],
+    ['lab_4f', 330, 120, 150, 70, 0, ['研究室・教員室'], '', false],
+    ['lab_3f', 330, 190, 150, 70, 1, ['研究室・教員室'], '', false],
+    ['misc_2f', 330, 260, 150, 70, 2, ['諸室'], '', false],
+    ['misc_1f', 330, 330, 150, 70, 3, ['諸室'], '', false],
+    ['lc_corridor', 480, 120, 100, 210, 1, ['LC・廊下'], '', false],
+    ['student_lounge', 480, 330, 100, 70, 3, ['Student', 'Lounge'], '', false],
+    ['seminar_4f', 580, 120, 60, 70, 0, ['Seminar', 'Room'], '', false],
+    ['seminar_3f', 580, 190, 60, 70, 1, ['Seminar', 'Room'], '', false],
+    ['classroom_2f', 580, 260, 60, 70, 2, ['教室'], '', false],
+    ['deadzone_1f', 580, 330, 60, 70, 3, [], '', true]
+  ];
+
+  function geom(W, H){
+    var padX = W * 0.085;
+    var padY = H * 0.06;
+    var availW = W - padX * 1.45;
+    var availH = H - padY * 2;
+    var scale = Math.min(availW / 640, availH / 380);
+    var ox = padX * 1.25 + (availW - 640 * scale) * 0.5 - 35 * scale;
+    var oy = padY + (availH - 380 * scale) * 0.5 - 75 * scale;
+
+    function toX(lx){ return ox + lx * scale; }
+    function toY(ly){ return oy + ly * scale; }
+
+    var fh = 70 * scale;
+    var rooms = ROOM_DEFS.map(function(d, idx){
+      var rx = toX(d[1]), ry = toY(d[2]), rw = d[3] * scale, rh = d[4] * scale;
+      var fl = ry + rh - 4 * scale;
+      var h = Math.min(fh * 0.58, rh * 0.52);
+      return {
+        id: d[0], idx: idx,
+        lx: d[1], ly: d[2], lw: d[3], lh: d[4],
+        rx: rx, ry: ry, rw: rw, rh: rh,
+        fl: fl, h: h,
+        cx: rx + rw * 0.5,
+        cy: fl - h * 0.5 - 2 * scale,
+        f: d[5],
+        lines: d[6],
+        sub: d[7],
+        isDeadzone: d[8]
+      };
+    });
+
+    /*
+     * セクション1〜5の棒人間（全4人）：
+     * 「さつき入口」ルート（Route 2）の4地点に配置
+     * 0: 地点1「Yohゼミ室」 (4F研究室・右側: lx=458, ly=190) — SOS発信者
+     * 1: 地点2「４Fエントランス」 (4F EV付近: lx=315, ly=190)
+     * 2: 地点3「２Fエレベータ前」 (2F EV付近: lx=315, ly=330)
+     * 3: 到達点「さつき入口」 (1F Learning Hall 左側下: lx=148, ly=400)
+     */
+    var personConfigs = [
+      { lx: 458, floorY: 190, f: 0, rw: 150 * scale }, // 0: Yohゼミ室
+      { lx: 315, floorY: 190, f: 0, rw: 40 * scale },  // 1: ４Fエントランス (4F EV)
+      { lx: 315, floorY: 330, f: 2, rw: 40 * scale },  // 2: ２Fエレベータ前 (2F EV)
+      { lx: 148, floorY: 400, f: 3, rw: 170 * scale }  // 3: さつき入口 (1F Learning Hall 左下)
+    ];
+
+    var people = personConfigs.map(function(cfg, pi){
+      var personH = fh * 0.50;
+      var fl = toY(cfg.floorY) - 3 * scale;
+      return {
+        cx: toX(cfg.lx),
+        cy: fl - personH * 0.5 - 1.5 * scale,
+        h: personH,
+        rw: cfg.rw,
+        f: cfg.f,
+        p: pi
+      };
+    });
+
+    var bx = toX(40), by = toY(120), bw = 600 * scale, bh = 280 * scale;
+    return {
+      scale: scale, ox: ox, oy: oy, toX: toX, toY: toY,
+      bw: bw, bh: bh, bx: bx, by: by, fh: fh,
+      rooms: rooms, people: people,
+      tw: {
+        x: Math.max(18, bx * 0.48),
+        hw: Math.max(9, Math.min(bx * 0.25, W * 0.022)),
+        base: toY(400),
+        top: toY(135)
+      }
+    };
+  }
+
+  function sway(W, t, amp){ return Math.sin(t * .022) * W * .011 * amp; }
+
+  /* 無彩色（ダーク＆ゴールド線画）の建物断面図描画 */
+  function building(c, W, H, g, t, amp, litFn, figFn, fallFn, options){
+    options = options || {};
+    var sw = sway(W, t, amp);
+    var sc = g.scale;
+    var toX = g.toX, toY = g.toY;
+    var i;
+
+    // 地面シルエット
+    c.fillStyle = 'rgba(0,0,0,.55)';
+    c.fillRect(0, toY(400), W, H);
+
+    // 各部屋（色なし・統一ダークベース＋ゴールド線画）
+    g.rooms.forEach(function(m, idx){
+      var off = sw * (1 - 0.16 * m.f);
+      var rx = m.rx + off, ry = m.ry, rw = m.rw, rh = m.rh;
+
+      c.save();
+      c.fillStyle = litFn ? litFn(idx) : 'rgba(18, 15, 34, 0.62)';
+      c.fillRect(rx, ry, rw, rh);
+
+      // 1F右端の灰色スペース（ルート8圏外ゾーン）
+      if(m.isDeadzone){
+        c.fillStyle = options.deadzoneAlert ? 'rgba(255, 59, 78, 0.15)' : 'rgba(255, 255, 255, 0.035)';
+        c.fillRect(rx, ry, rw, rh);
+      }
+
+      c.strokeStyle = (m.isDeadzone && options.deadzoneAlert) ? 'rgba(255, 59, 78, 0.85)' : 'rgba(201, 164, 92, 0.52)';
+      c.lineWidth = Math.max(0.8, 0.9 * sc);
+      c.strokeRect(rx, ry, rw, rh);
+
+      // 部屋名称テキスト
+      var fontSize = Math.max(8.5, 11.2 * sc);
+      c.fillStyle = options.showPeople ? 'rgba(243, 230, 200, 0.56)' : 'rgba(243, 230, 200, 0.88)';
+      c.font = '800 ' + fontSize.toFixed(1) + 'px "Shippori Mincho B1", serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+
+      var labelCenterY = ry + rh * (options.showPeople ? 0.24 : 0.48);
+      if(m.lines.length === 1){
+        c.fillText(m.lines[0], rx + rw * 0.5, labelCenterY);
+      } else if(m.lines.length === 2){
+        c.fillText(m.lines[0], rx + rw * 0.5, labelCenterY - fontSize * 0.62);
+        c.fillText(m.lines[1], rx + rw * 0.5, labelCenterY + fontSize * 0.62);
+      }
+      if(m.sub){
+        c.fillStyle = options.showPeople ? 'rgba(201, 164, 92, 0.52)' : 'rgba(201, 164, 92, 0.85)';
+        c.font = '500 ' + Math.max(7.5, 9.2 * sc).toFixed(1) + 'px "Shippori Mincho B1", serif';
+        c.fillText(m.sub, rx + rw * 0.5, labelCenterY + fontSize * 1.65);
+      }
+
+      // 地震シーン用の落下額縁アクセント
+      if(fallFn){
+        var fd = fallFn(idx, t);
+        if(fd){
+          var fw = Math.min(rw * .12, 16 * sc), fhh = fw * .75;
+          var fx = rx + rw * .22, fy = Math.min(ry + rh * .22 + fd.dy, m.fl - fhh);
+          c.save();
+          c.translate(fx + fw / 2, fy + fhh / 2);
+          c.rotate(fd.ang);
+          c.strokeStyle = GOLD; c.lineWidth = 1;
+          c.strokeRect(-fw / 2, -fhh / 2, fw, fhh);
+          c.restore();
+        }
+      }
+      c.restore();
+    });
+
+    // EV シャフト (x: 300..330, y: 120..400) — 無彩色線画
+    var evOff = sw * 0.55;
+    var evX = toX(300) + evOff, evY = toY(120), evW = 30 * sc, evH = 280 * sc;
+    c.save();
+    c.fillStyle = 'rgba(26, 22, 46, 0.78)';
+    c.fillRect(evX, evY, evW, evH);
+    c.strokeStyle = GOLD;
+    c.lineWidth = Math.max(1, 1.1 * sc);
+    c.strokeRect(evX, evY, evW, evH);
+
+    c.fillStyle = GOLD;
+    c.font = '700 ' + Math.max(9, 12 * sc).toFixed(1) + 'px Cinzel, serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'alphabetic';
+    c.fillText('EV', evX + evW * 0.5, toY(108));
+
+    var floors = ['4F', '3F', '2F', '1F'];
+    var floorYs = [155, 225, 295, 365];
+    if(!options.showPeople){
+      c.fillStyle = 'rgba(243, 230, 200, 0.78)';
+      c.font = '500 ' + Math.max(8, 10.5 * sc).toFixed(1) + 'px Cinzel, serif';
+      c.textBaseline = 'middle';
+      for(i = 0; i < 4; i++){
+        c.fillText(floors[i], evX + evW * 0.5, toY(floorYs[i]));
+      }
+    }
+    c.restore();
+
+    // 構造スラブ（床・天井太線）
+    c.save();
+    c.strokeStyle = GOLD;
+    c.lineWidth = Math.max(1.5, 2.0 * sc);
+    var slabs = [
+      [40, 400, 660, 400],
+      [300, 330, 660, 330],
+      [130, 260, 660, 260],
+      [130, 190, 200, 190],
+      [300, 190, 660, 190],
+      [130, 120, 640, 120]
+    ];
+    slabs.forEach(function(s){
+      var fApprox = Math.max(0, Math.min(3, Math.round((s[1] - 120) / 70)));
+      var sOff = sw * (1 - 0.16 * fApprox);
+      c.beginPath();
+      c.moveTo(toX(s[0]) + sOff, toY(s[1]));
+      c.lineTo(toX(s[2]) + sOff, toY(s[3]));
+      c.stroke();
+    });
+
+    // 屋上緑化
+    var roofOff = sw * (1 - 0.16 * 3);
+    c.strokeStyle = BONE;
+    c.lineWidth = Math.max(1.6, 2.4 * sc);
+    c.beginPath();
+    c.moveTo(toX(40) + roofOff, toY(336));
+    c.lineTo(toX(130) + roofOff, toY(336));
+    c.stroke();
+
+    c.fillStyle = 'rgba(243, 230, 200, 0.78)';
+    c.font = '500 ' + Math.max(8, 10.5 * sc).toFixed(1) + 'px "Shippori Mincho B1", serif';
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    c.fillText('屋上緑化', toX(42) + roofOff, toY(325));
+
+    // 右端階数ラベル (4F〜1F) & 方角 (西・東)
+    c.fillStyle = GOLD;
+    c.font = '700 ' + Math.max(9, 12 * sc).toFixed(1) + 'px Cinzel, serif';
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    for(i = 0; i < 4; i++){
+      c.fillText(floors[i], toX(665) + sw * (1 - 0.16 * i), toY(floorYs[i]));
+    }
+
+    c.fillStyle = 'rgba(243, 230, 200, 0.75)';
+    c.font = '500 ' + Math.max(8.5, 11 * sc).toFixed(1) + 'px "Shippori Mincho B1", serif';
+    c.fillText('西', toX(40) + sw, toY(104));
+    c.fillText('東', toX(624) + sw, toY(104));
+    c.restore();
+
+    // 人の描画（シーン1〜5の4人）
+    if(figFn){
+      g.people.forEach(function(pObj, pi){
+        var off = sw * (1 - 0.16 * pObj.f);
+        figFn(pObj, pi, off);
+      });
+    }
+
+    // 地震時の埃パーティクル
+    c.fillStyle = 'rgba(243, 230, 200, .42)';
+    for(i = 0; i < 14 && amp > .3; i++){
+      c.fillRect(g.bx + ((i * 97) % 100) / 100 * g.bw + sw, g.by + ((t * .12 + i * 53) % g.bh), 2, 5);
+    }
+  }
+
+  function towerDraw(c, g, dx, col, pulse){
+    var w = g.tw, x = w.x, hw = w.hw, b = w.base, tp = w.top, i;
+    c.save();
+    c.strokeStyle = '#8f86a8'; c.lineWidth = 1.8;
+    c.beginPath();
+    c.moveTo(x - hw, b); c.lineTo(x + dx - hw * .15, tp);
+    c.moveTo(x + hw, b); c.lineTo(x + dx + hw * .15, tp);
+    for(i = 1; i < 5; i++){
+      var u = i / 5, y = b - (b - tp) * u;
+      c.moveTo(x - hw + hw * .85 * u + dx * u, y);
+      c.lineTo(x + hw - hw * .85 * u + dx * u, y);
+    }
+    c.stroke();
+    c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 16 * pulse;
+    c.beginPath(); c.arc(x + dx, tp - 6, 4.5, 0, 7); c.fill();
+    c.restore();
+  }
+
+  var LIT = function(){ return 'rgba(18, 15, 34, 0.62)'; };
+
+  function scene(id, body, stillT){
+    var cv = document.getElementById(id), c = cv.getContext('2d'), W, H, g, last = 0;
+    function size(){ var r = fit(cv, c); W = r.width; H = r.height; g = geom(W, H); }
+    function draw(t){ last = t; c.clearRect(0, 0, W, H); body(c, W, H, g, t, Math.max(.85, Math.min(W, H * 1.6) / 760)); }
+    var pl = player(cv.parentNode, size, draw, function(){ size(); draw(stillT); });
+    if(!reduce){ size(); draw(0); }
+    addEventListener('resize', function(){ size(); draw(reduce ? stillT : last); });
+    return pl;
+  }
+
+  /* ============================================================================
+   * シーン 1: 普段のネットワークが繋がっている（4人：さつき入口ルートの4地点）
+   * ============================================================================ */
+  scene('c1', function(c, W, H, g, t, s){
+    building(c, W, H, g, t, 0, LIT, function(m, i, off){
+      figure(c, m, off, t, {col:BONE, dy:Math.sin(t * .002 + i) * 1.2, icon:'ok', pc:GREEN});
+    }, null, {showPeople:true});
+    g.people.forEach(function(m, i){
+      wavy(c, g.tw.x, g.tw.top, m.cx + m.h * .3, m.cy, 0, 1, 3.0 * s, 16 * s, t * .012 + i, GREEN, .78, 1.8 * s, false);
+    });
+    towerDraw(c, g, 0, GREEN, .5 + .5 * Math.sin(t * .006));
+  }, 1000);
+
+  /* ============================================================================
+   * シーン 2: 地震が起きている（4人）
+   * ============================================================================ */
+  scene('c2', function(c, W, H, g, t, s){
+    var tt = t % 3000,
+        e = tt < 300 ? 0 : (tt < 800 ? (tt - 300) / 500 : (tt < 2400 ? 1 : Math.max(0, 1 - (tt - 2400) / 600)));
+    var amp = e * (.8 + .2 * Math.sin(tt * .006)), on = amp > .15, sw0 = sway(W, tt, amp), T = [g.tw.x + sw0 * 1.6, g.tw.top];
+    c.save();
+    c.translate(Math.sin(tt * .09) * 4 * amp, Math.sin(tt * .13) * 3 * amp);
+    building(c, W, H, g, tt, amp,
+      function(i){ return on && Math.sin(tt * .03 + i * 2) < -.6 ? 'rgba(8,6,18,0.88)' : 'rgba(18,15,34,0.62)'; },
+      function(m, i, off){
+        var jx = on ? Math.sin(tt * .07 + i * 1.9) * Math.min(m.rw * .035, 6) * amp : 0;
+        figure(c, m, off, tt, {
+          jx: jx, col: on ? ORG : BONE, mode: on ? 'panic' : 'walk', ph: i * 1.3, glow: on,
+          icon: tt < 400 ? 'ok' : (tt < 2500 ? 'warn' : 'ng'),
+          pc: tt < 400 ? GREEN : (tt < 2500 ? ORG : GRAY)
+        });
+      },
+      function(i, x){
+        var d = 900 + (i % 6) * 220;
+        if(x < d) return null;
+        var dt = x - d;
+        return {dy: .0003 * dt * dt, ang: Math.min(1.5, dt * .003)};
+      },
+      {showPeople:true}
+    );
+    if(tt < 900){
+      var a = (1 - tt / 900) * (Math.sin(tt * .06) > -.2 ? 1 : .25);
+      g.people.forEach(function(m, i){
+        wavy(c, T[0], T[1], m.cx + m.h * .3 + sw0 * (1 - .16 * m.f), m.cy, 0, 1, 3.0 * s, 16 * s, tt * .012 + i, GREEN, .78 * a, 1.8 * s, false);
+      });
+    }
+    towerDraw(c, g, sw0 * 1.6, tt < 700 ? GREEN : RED, .5 + .5 * Math.sin(tt * .02));
+    var p = Math.max(0, Math.min(1, (tt - 600) / 1400)), q = W / 1000,
+        cr = [[0,0],[-30,10],[-52,4],[-92,18],[-132,12],[-190,26]], side, k;
+    c.strokeStyle = '#05030a'; c.lineWidth = 2.5 * s; c.beginPath();
+    for(side = -1; side <= 1; side += 2){
+      for(k = 0; k < cr.length - 1; k++){
+        if(k / (cr.length - 1) > p) break;
+        c.moveTo(g.bx + g.bw * .5 + side * cr[k][0] * q, g.by + g.bh + 5 + cr[k][1] * q * .25);
+        c.lineTo(g.bx + g.bw * .5 + side * cr[k+1][0] * q, g.by + g.bh + 5 + cr[k+1][1] * q * .25);
+      }
+    }
+    c.stroke();
+    c.restore();
+  }, 1500);
+
+  /* ============================================================================
+   * シーン 3: ネットワークが繋がらない（4人）
+   * ============================================================================ */
+  scene('c3', function(c, W, H, g, t, s){
+    building(c, W, H, g, t, 0, LIT, function(m, i, off){
+      figure(c, m, off, t, {col:BONE, dy:Math.sin(t * .002 + i) * 1.2, icon:'ng', pc:GRAY});
+    }, null, {showPeople:true});
+
+    var wallX = g.toX(130);
+    c.save();
+    c.strokeStyle = 'rgba(255,59,78,.42)'; c.lineWidth = 4.5 * s;
+    c.beginPath(); c.moveTo(wallX, g.toY(120)); c.lineTo(wallX, g.toY(400)); c.stroke();
+    c.restore();
+
+    var A = [g.tw.x, g.tw.top];
+    g.people.forEach(function(m, i){
+      var B = [m.cx + m.h * .3, m.cy],
+          k = (wallX - A[0]) / (B[0] - A[0]),
+          Wp = [wallX, A[1] + (B[1] - A[1]) * k];
+      var len = Math.sqrt(Math.pow(Wp[0] - A[0], 2) + Math.pow(Wp[1] - A[1], 2)),
+          l = Math.min(.5, 62 * s / len);
+      var P = 2600, u = ((t + i * 520) % P) / P, a, b, al, ph;
+      if(u < .55){ var f = u / .55; b = f; a = Math.max(0, f - l); al = .9; ph = t * .02; }
+      else { var w = (u - .55) / .45, sh = w * .6; a = Math.max(0, 1 - l - sh); b = Math.max(0, 1 - sh); al = .9 * (1 - w); ph = -t * .02; }
+      wavy(c, A[0], A[1], Wp[0], Wp[1], a, b, 3.2 * s, 15 * s, ph, GREEN, al, 2.0 * s, true);
+      if(u >= .5 && u < .85){
+        var z = (u - .5) / .35;
+        c.save(); c.globalAlpha = 1 - z; c.strokeStyle = RED; c.lineWidth = 2.2 * s;
+        c.beginPath(); c.arc(Wp[0], Wp[1], (4 + z * 15) * s, 0, 7); c.stroke();
+        c.beginPath();
+        c.moveTo(Wp[0] - 5 * s, Wp[1] - 5 * s); c.lineTo(Wp[0] + 5 * s, Wp[1] + 5 * s);
+        c.moveTo(Wp[0] + 5 * s, Wp[1] - 5 * s); c.lineTo(Wp[0] - 5 * s, Wp[1] + 5 * s);
+        c.stroke();
+        c.restore();
+      }
+    });
+    towerDraw(c, g, 0, RED, .5 + .5 * Math.sin(t * .01));
+  }, 1300);
+
+  /* ============================================================================
+   * シーン 4: SOSボタンを押す（1人目＝Yohゼミ室の人物がスマホでSOS）
+   * ============================================================================ */
+  scene('c4', function(c, W, H, g, t, s){
+    var PER = 5200, tt = t % PER, m = g.people[0], pressed = tt >= 2300;
+    building(c, W, H, g, tt, 0, LIT, function(mm, i, off){
+      var sn = i === 0 && pressed;
+      figure(c, mm, off, tt, {col:sn ? RED : BONE, dy:Math.sin(tt * .002 + i) * 1.2, glow:sn, icon:sn ? 'sos' : 'ng', pc:sn ? RED : GRAY});
+    }, null, {showPeople:true});
+    towerDraw(c, g, 0, '#5a3a44', 0);
+
+    var sx = m.cx + m.h * .3, sy = m.cy;
+    if(tt < 1100){
+      c.save(); c.strokeStyle = '#ffd98a'; c.globalAlpha = .5 + .5 * Math.sin(tt * .012); c.lineWidth = 2 * s;
+      c.beginPath(); c.arc(sx, sy, m.h * .3, 0, 7); c.stroke();
+      c.restore();
+    }
+    var e = tt < 500 ? 0 : (tt < 1100 ? ease((tt - 500) / 600) : (tt < 4300 ? 1 : (tt < 5000 ? 1 - ease((tt - 4300) / 700) : 0)));
+    if(e <= 0) return;
+
+    c.fillStyle = 'rgba(8,6,18,' + (.74 * e).toFixed(2) + ')';
+    c.fillRect(0, 0, W, H);
+
+    var phh = Math.min(H * .84, W * .62 / .52), pww = phh * .52, cx = W / 2, cy = H / 2,
+        k = .14 + .86 * e, px = sx + (cx - sx) * e, py = sy + (cy - sy) * e, br = pww * .27, by0 = phh * .06;
+    c.save();
+    c.translate(px, py); c.scale(k, k);
+    c.fillStyle = '#0c0a18'; c.strokeStyle = GOLD; c.lineWidth = 4;
+    rr(c, -pww / 2, -phh / 2, pww, phh, pww * .12); c.fill(); c.stroke();
+    c.fillStyle = '#16132b';
+    rr(c, -pww / 2 + 8, -phh / 2 + 8, pww - 16, phh - 16, pww * .09); c.fill();
+    icon(c, -pww * .3, -phh * .43, pww * .022, 'ng');
+    c.fillStyle = 'rgba(255,154,60,.22)'; c.strokeStyle = ORG; c.lineWidth = 1.5;
+    rr(c, -pww * .4, -phh * .35, pww * .8, phh * .09, 6); c.fill(); c.stroke();
+    icon(c, -pww * .3, -phh * .305, pww * .02, 'warn');
+
+    var ps = (tt >= 2300 && tt < 2450) ? .92 : 1;
+    c.save(); c.translate(0, by0); c.scale(ps, ps);
+    if(pressed){ c.shadowColor = '#ff3b4e'; c.shadowBlur = 30; }
+    c.fillStyle = pressed ? '#ff3b4e' : '#7a2330'; c.strokeStyle = '#ffb0b8'; c.lineWidth = 4;
+    c.beginPath(); c.arc(0, 0, br, 0, 7); c.fill(); c.stroke(); c.shadowBlur = 0;
+    c.fillStyle = '#fff'; c.font = '700 ' + (br * .62) + 'px Cinzel,serif'; c.textAlign = 'center'; c.fillText('SOS', 0, br * .22);
+    c.restore();
+
+    rune(c, 0, phh * .38, pww * .05, pressed ? CYAN : '#4a4560', pressed);
+
+    var ta = tt < 1100 ? 0 : (tt < 1400 ? (tt - 1100) / 300 : (tt < 2700 ? 1 : (tt < 3000 ? 1 - (tt - 2700) / 300 : 0)));
+    if(ta > 0){
+      var q = ease((tt - 1100) / 1100), tx = pww * .42 * (1 - q), ty = phh * .46 + (by0 - phh * .46) * q,
+          tr = pww * .07 * ((tt >= 2300 && tt < 2500) ? .7 : 1);
+      c.globalAlpha = ta; c.fillStyle = 'rgba(243,230,200,.55)'; c.strokeStyle = '#fff'; c.lineWidth = 2;
+      c.beginPath(); c.arc(tx, ty, tr, 0, 7); c.fill(); c.stroke(); c.globalAlpha = 1;
+    }
+    c.restore();
+
+    if(tt >= 2400 && tt < 4300){
+      var rcy = cy + by0;
+      for(var j = 0; j < 3; j++){
+        var age = tt - 2400 - j * 450;
+        if(age <= 0) continue;
+        var rad = br + age * .25 * s, al = Math.max(0, 1 - age / 1600);
+        c.fillStyle = 'rgba(255,77,77,' + (.08 * al).toFixed(3) + ')';
+        c.beginPath(); c.arc(cx, rcy, rad, 0, 7); c.fill();
+        c.strokeStyle = 'rgba(255,77,77,' + (.9 * al).toFixed(2) + ')'; c.lineWidth = 3 * s;
+        c.beginPath(); c.arc(cx, rcy, rad, 0, 7); c.stroke();
+      }
+    }
+  }, 3000);
+
+  /* ============================================================================
+   * シーン 5: Bluetoothでつながる（4人：Yohゼミ室 → 4Fエントランス → 2Fエレベータ前 → さつき入口）
+   * ============================================================================ */
+  (function(){
+    var cv = document.getElementById('c5'), c = cv.getContext('2d'), btn = document.getElementById('sosgo');
+    var SENDER = 0, N = 4, W, H, g, R, speed, P = [], pressed, tPress, st, depth, links, waves, redIdx, curT = 0;
+
+    function mstMax(Q){
+      var n = Q.length, inT = Q.map(function(_, i){ return i === 0; }),
+          d = Q.map(function(p){ return Math.hypot(p[0] - Q[0][0], p[1] - Q[0][1]); }),
+          mx = 0, k, i, bi, bd;
+      for(k = 1; k < n; k++){
+        bi = -1; bd = 1e9;
+        for(i = 0; i < n; i++) if(!inT[i] && d[i] < bd){ bd = d[i]; bi = i; }
+        inT[bi] = true; mx = Math.max(mx, bd);
+        for(i = 0; i < n; i++) if(!inT[i]){
+          var e = Math.hypot(Q[i][0] - Q[bi][0], Q[i][1] - Q[bi][1]);
+          if(e < d[i]) d[i] = e;
+        }
+      }
+      return mx;
+    }
+
+    function size(){
+      var r = fit(cv, c); W = r.width; H = r.height; g = geom(W, H);
+      P = g.people.map(function(m){ return [m.cx, m.cy]; });
+      R = mstMax(P) * 1.05;
+      speed = R / 1200;
+    }
+
+    function reset(){
+      st = [0, 0, 0, 0];
+      depth = [0, 0, 0, 0];
+      links = []; waves = []; redIdx = 0;
+      pressed = false; curT = 0; btn.disabled = false;
+    }
+
+    function update(t){
+      while(pressed && redIdx < 3 && t >= tPress + redIdx * 2200){
+        if(redIdx === 0) st[SENDER] = 1;
+        waves.push({x: P[SENDER][0], y: P[SENDER][1], t0: tPress + redIdx * 2200, c: 0, src: SENDER});
+        redIdx++;
+      }
+      var add = [];
+      waves.forEach(function(w){
+        var r = (t - w.t0) * speed;
+        if(r < 0 || r > R) return;
+        for(var j = 0; j < N; j++) if(st[j] === 0){
+          var dx = P[j][0] - w.x, dy = P[j][1] - w.y;
+          if(dx * dx + dy * dy <= r * r){
+            st[j] = 2; depth[j] = depth[w.src] + 1;
+            links.push({a: w.src, b: j, t: t});
+            add.push(
+              {x: P[j][0], y: P[j][1], t0: t + 250, c: 1, src: j},
+              {x: P[j][0], y: P[j][1], t0: t + 1250, c: 1, src: j}
+            );
+          }
+        }
+      });
+      waves = waves.concat(add).filter(function(w){ return (t - w.t0) * speed <= R * 1.02; });
+    }
+
+    function draw(t){
+      c.clearRect(0, 0, W, H);
+      var s = Math.max(.85, Math.min(W, H * 1.6) / 760), i, m = g.people[SENDER];
+      building(c, W, H, g, t, 0, LIT, null, null, {showPeople:true});
+      towerDraw(c, g, 0, '#5a3a44', 0);
+
+      waves.forEach(function(w){
+        var r = (t - w.t0) * speed;
+        if(r < 0 || r > R) return;
+        var a = 1 - r / R, rgb = w.c ? '111,216,255' : '255,59,78';
+        c.fillStyle = 'rgba(' + rgb + ',' + (.08 * a).toFixed(3) + ')';
+        c.beginPath(); c.arc(w.x, w.y, r, 0, 7); c.fill();
+        c.strokeStyle = 'rgba(' + rgb + ',' + (.9 * a).toFixed(2) + ')'; c.lineWidth = 2.4 * s;
+        c.beginPath(); c.arc(w.x, w.y, r, 0, 7); c.stroke();
+      });
+
+      links.forEach(function(l){
+        var A = P[l.a], B = P[l.b], p = Math.min(1, (t - l.t) / 300);
+        c.save();
+        c.strokeStyle = CYAN; c.lineWidth = 2 * s; c.shadowColor = CYAN; c.shadowBlur = 10;
+        c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(A[0] + (B[0] - A[0]) * p, A[1] + (B[1] - A[1]) * p); c.stroke();
+        c.restore();
+      });
+
+      for(i = 0; i < N; i++){
+        var v = st[i];
+        figure(c, g.people[i], 0, t, {
+          col: v === 0 ? BONE : (v === 1 ? RED : CYAN),
+          dy: Math.sin(t * .002 + i) * 1.2,
+          glow: v > 0,
+          icon: v === 0 ? 'ng' : (v === 1 ? 'sos' : 'ble'),
+          pc: v === 0 ? GRAY : (v === 1 ? RED : CYAN)
+        });
+      }
+
+      if(!pressed){
+        c.save(); c.strokeStyle = '#ffd98a'; c.globalAlpha = .5 + .5 * Math.sin(t * .006); c.lineWidth = 2 * s;
+        c.beginPath(); c.arc(m.cx + m.h * .3, m.cy, m.h * .3, 0, 7); c.stroke();
+        c.restore();
+      }
+
+      // 右上の4人分の到達インジケータドット
+      for(i = 0; i < N; i++){
+        c.fillStyle = st[i] === 0 ? 'rgba(255,255,255,.18)' : (st[i] === 1 ? RED : CYAN);
+        c.beginPath(); c.arc(W - (N - i) * 18 * s, 16 * s, 5.5 * s, 0, 7); c.fill();
+      }
+    }
+
+    function final(was){
+      size(); reset();
+      if(was){
+        pressed = true; tPress = 0; btn.disabled = true;
+        for(var tt = 0; tt <= 10000; tt += 40) update(tt);
+      }
+      draw(was ? 10000 : 0);
+    }
+
+    var pl = player(cv.parentNode, function(){ size(); reset(); }, function(t){ curT = t; update(t); draw(t); }, function(){ final(false); });
+    function press(){
+      if(pressed) return;
+      if(reduce){ final(true); return; }
+      pl.wake(); pressed = true; btn.disabled = true; tPress = curT;
+    }
+    if(!reduce){ size(); reset(); draw(0); }
+    addEventListener('resize', function(){ var was = pressed; if(reduce) final(was); else { size(); draw(curT); } });
+    btn.onclick = press;
+    document.getElementById('replay').onclick = pl.start;
+  })();
+
+  /* ============================================================================
+   * シーン 6: Bluetoothで届く場所・届かない場所（全8ルート連続アニメーション＋棒人間）
+   * ----------------------------------------------------------------------------
+   * 常時表示の共通3地点＋棒人間:
+   *   地点1: Yohゼミ室 (458, 175) — SOS発信者（赤発光・SOSアイコン）
+   *   地点2: ４Fエントランス (315, 175) — 中継者（電波通過で水色BLE発光へ変化）
+   *   地点3: ２Fエレベータ前 (315, 315) — 中継者（電波通過で水色BLE発光へ変化）
+   * 全8ルート（完了後 1.0秒 待機してから次のルートへ自動移行）:
+   *   1. エントランス１F (1F Learning Hall 右下: 278, 385)
+   *   2. さつき入口 (1F Learning Hall 左側下: 148, 385)
+   *   3. iArena (1F Learning Hall 真ん中下: 215, 385)
+   *   4. iStudioソファ (1F Student Lounge: 525, 385)
+   *   5. エレベータ１F (1F EV: 315, 385)
+   *   6. 大教室 (1F 大教室: 82, 385)
+   *   7. 3103教室 (1F 諸室 右下: 452, 385)
+   *   8. さつき廊下端 (1F Student Lounge 右横のスペース: 612, 385 — 圏外/赤ランプ)
+   * ============================================================================ */
+  (function(){
+    var cv = document.getElementById('c6'), c = cv.getContext('2d');
+    var badgeEl = document.getElementById('r6-badge'),
+        titleEl = document.getElementById('r6-title'),
+        statusEl = document.getElementById('r6-status'),
+        waitEl = document.getElementById('r6-wait'),
+        gridEl = document.getElementById('route-grid'),
+        toggleBtn = document.getElementById('r6-toggle'),
+        restartBtn = document.getElementById('r6-restart');
+
+    var ROUTES = [
+      {
+        id: 1,
+        name: 'エントランス１F',
+        desc: 'Yohゼミ室 → ４Fエントランス → ２Fエレベータ前 → エントランス１F',
+        ok: true,
+        personLx: 278,
+        labelOffset: [-34, -56],
+        pts: [[458,175], [315,175], [315,315], [315,385], [278,385]],
+        wps: [0, 1, 2, 4]
+      },
+      {
+        id: 2,
+        name: 'さつき入口',
+        desc: 'Yohゼミ室 → ４Fエントランス → ２Fエレベータ前 → さつき入口',
+        ok: true,
+        personLx: 148,
+        labelOffset: [0, -56],
+        pts: [[458,175], [315,175], [315,315], [315,385], [148,385]],
+        wps: [0, 1, 2, 4]
+      },
+      {
+        id: 3,
+        name: 'iArena',
+        desc: 'Yohゼミ室 → ４Fエントランス → ２Fエレベータ前 → iArena',
+        ok: true,
+        personLx: 215,
+        labelOffset: [0, -56],
+        pts: [[458,175], [315,175], [315,315], [315,385], [215,385]],
+        wps: [0, 1, 2, 4]
+      },
+      {
+        id: 4,
+        name: 'iStudioソファ',
+        desc: 'Yohゼミ室 → ４Fエントランス → ２Fエレベータ前 → iStudioソファ',
+        ok: true,
+        personLx: 525,
+        labelOffset: [0, -56],
+        pts: [[458,175], [315,175], [315,315], [315,352], [525,352], [525,385]],
+        wps: [0, 1, 2, 5]
+      },
+      {
+        id: 5,
+        name: 'エレベータ１F',
+        desc: 'Yohゼミ室 → ４Fエントランス → ２Fエレベータ前 → エレベータ１F',
+        ok: true,
+        personLx: 315,
+        labelOffset: [-66, -48],
+        pts: [[458,175], [315,175], [315,315], [315,385]],
+        wps: [0, 1, 2, 3]
+      },
+      {
+        id: 6,
+        name: '大教室',
+        desc: 'Yohゼミ室 → ４Fエントランス → ２Fエレベータ前 → 大教室',
+        ok: true,
+        personLx: 82,
+        labelOffset: [8, -56],
+        pts: [[458,175], [315,175], [315,315], [315,385], [82,385]],
+        wps: [0, 1, 2, 4]
+      },
+      {
+        id: 7,
+        name: '3103教室',
+        desc: 'Yohゼミ室 → ４Fエントランス → ２Fエレベータ前 → 3103教室',
+        ok: true,
+        personLx: 452,
+        labelOffset: [-12, -56],
+        pts: [[458,175], [315,175], [315,315], [315,385], [452,385]],
+        wps: [0, 1, 2, 4]
+      },
+      {
+        id: 8,
+        name: 'さつき廊下端',
+        desc: 'Yohゼミ室 → ４Fエントランス → ２Fエレベータ前 → さつき廊下端【圏外・途絶】',
+        ok: false,
+        personLx: 612,
+        cutoffPt: [586, 372],
+        labelOffset: [-34, -64],
+        pts: [[458,175], [315,175], [315,315], [315,352], [566,352], [586,372]],
+        wps: [0, 1, 2],
+        breakIdx: 4
+      }
+    ];
+
+    var TRAVEL_MS = 3200;
+    var ARRIVE_HOLD_MS = 350;
+    var WAIT_MS = 1000;
+
+    var W, H, g;
+    var routeIdx = 0;
+    var paused = false;
+    var phase = 'travel'; // 'travel' | 'wait'
+    var phaseMs = 0;
+    var lastFrameT = null;
+    var ripples = [];
+    var firedWps = {};
+    var reachedFired = false;
+
+    function buildMetrics(pts){
+      var segs = [], total = 0;
+      for(var i = 0; i < pts.length - 1; i++){
+        var len = Math.hypot(pts[i+1][0] - pts[i][0], pts[i+1][1] - pts[i][1]);
+        segs.push({a: pts[i], b: pts[i+1], len: len, s: total, e: total + len});
+        total += len;
+      }
+      return {segs: segs, total: total};
+    }
+
+    function samplePolyline(m, t){
+      var u = Math.max(0, Math.min(1, t));
+      var dist = m.total * u;
+      var vis = [m.segs[0].a];
+      for(var i = 0; i < m.segs.length; i++){
+        var sg = m.segs[i];
+        if(dist >= sg.e){
+          vis.push(sg.b);
+        } else {
+          var lt = sg.len === 0 ? 0 : (dist - sg.s) / sg.len;
+          var px = sg.a[0] + (sg.b[0] - sg.a[0]) * lt;
+          var py = sg.a[1] + (sg.b[1] - sg.a[1]) * lt;
+          vis.push([px, py]);
+          return {x: px, y: py, vis: vis};
+        }
+      }
+      var last = m.segs[m.segs.length - 1].b;
+      return {x: last[0], y: last[1], vis: vis};
+    }
+
+    function renderPills(){
+      gridEl.innerHTML = '';
+      ROUTES.forEach(function(r, idx){
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        var cls = 'r-pill';
+        if(!r.ok) cls += ' ng';
+        if(idx === routeIdx) cls += ' active';
+        btn.className = cls;
+
+        var nm = document.createElement('span');
+        nm.textContent = r.id + '. ' + r.name;
+
+        var tg = document.createElement('span');
+        tg.className = 'r-tag';
+        tg.textContent = r.ok ? '0' + r.id : '圏外';
+
+        btn.appendChild(nm);
+        btn.appendChild(tg);
+        btn.onclick = function(){ selectRoute(idx); };
+        gridEl.appendChild(btn);
+      });
+    }
+
+    function updateTelemetry(){
+      var r = ROUTES[routeIdx];
+      badgeEl.textContent = 'ROUTE 0' + r.id + ' / 08';
+      titleEl.textContent = r.name;
+
+      if(r.ok){
+        badgeEl.className = 's6-badge';
+        statusEl.className = 's6-status';
+        statusEl.textContent = '● 信号到達（接続成功）';
+      } else {
+        badgeEl.className = 's6-badge ng';
+        statusEl.className = 's6-status ng';
+        statusEl.textContent = '× 圏外・信号途絶（到達不可）';
+      }
+
+      if(phase === 'wait'){
+        var rem = Math.max(0, (WAIT_MS - phaseMs) / 1000);
+        waitEl.textContent = '完了 — 次のルートまで待機中 (' + rem.toFixed(1) + 's)';
+      } else {
+        waitEl.textContent = '経路: ' + r.desc;
+      }
+    }
+
+    function selectRoute(idx){
+      routeIdx = (idx + ROUTES.length) % ROUTES.length;
+      phase = 'travel';
+      phaseMs = 0;
+      ripples = [];
+      firedWps = {};
+      reachedFired = false;
+      renderPills();
+      updateTelemetry();
+    }
+
+    /* 常時表示の共通3地点ラベル（Yohゼミ室 / ４Fエントランス / ２Fエレベータ前） */
+    function drawCommonLabels(c, g){
+      var sc = g.scale;
+      var items = [
+        {lx: 458, ly: 175, dx: 24, dy: -22, text: 'Yohゼミ室', align: 'left'},
+        {lx: 315, ly: 175, dx: -22, dy: -24, text: '４Fエントランス', align: 'right'},
+        {lx: 315, ly: 315, dx: -22, dy: -12, text: '２Fエレベータ前', align: 'right'}
+      ];
+
+      items.forEach(function(it){
+        var x = g.toX(it.lx), y = g.toY(it.ly);
+        var ex = x + it.dx * sc, ey = y + it.dy * sc;
+
+        c.save();
+        c.strokeStyle = GOLD;
+        c.lineWidth = Math.max(1, 1.2 * sc);
+        c.beginPath(); c.moveTo(x, y - 6 * sc); c.lineTo(ex, ey); c.stroke();
+
+        var fz = Math.max(8.5, 10.5 * sc);
+        c.font = '800 ' + fz.toFixed(1) + 'px "Shippori Mincho B1", serif';
+        var tw = c.measureText(it.text).width;
+        var padX = 7 * sc, boxW = tw + padX * 2, boxH = fz + 7 * sc;
+        var bx = it.align === 'left' ? ex : ex - boxW;
+        var by = ey - boxH * 0.5;
+
+        c.fillStyle = 'rgba(12, 10, 24, 0.92)';
+        c.strokeStyle = GOLD;
+        c.lineWidth = Math.max(0.9, 1.1 * sc);
+        rr(c, bx, by, boxW, boxH, 4 * sc);
+        c.fill(); c.stroke();
+
+        c.fillStyle = BONE;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(it.text, bx + boxW * 0.5, by + boxH * 0.5);
+        c.restore();
+      });
+    }
+
+    /* 到着時にポップアップする地点名称ラベル（棒人間の頭上に重ならないよう配置） */
+    function drawDestinationCallout(c, g, lx, ly, route, popScale){
+      var sc = g.scale;
+      var x = g.toX(lx), y = g.toY(ly);
+      var label = route.ok ? ('● ' + route.name) : ('× ' + route.name + '（圏外）');
+      var odx = (route.labelOffset && route.labelOffset[0]) || 0;
+      var ody = (route.labelOffset && route.labelOffset[1]) || -56;
+
+      var fz = Math.max(9.5, 11.5 * sc);
+      c.save();
+      c.font = '800 ' + fz.toFixed(1) + 'px "Shippori Mincho B1", serif';
+      var tw = c.measureText(label).width;
+      var padX = 9 * sc, boxW = tw + padX * 2, boxH = fz + 9 * sc;
+
+      var rawCx = x + odx * sc;
+      var clampedCx = Math.max(10 + boxW * 0.5, Math.min(W - 10 - boxW * 0.5, rawCx));
+      var boxX = clampedCx - boxW * 0.5;
+      var boxY = Math.max(10, y + ody * sc - boxH * 0.5);
+
+      c.translate(x, y);
+      c.scale(popScale, popScale);
+      c.translate(-x, -y);
+
+      c.strokeStyle = route.ok ? CYAN : RED;
+      c.lineWidth = Math.max(1.4, 1.8 * sc);
+      c.beginPath();
+      c.moveTo(x, y - 24 * sc);
+      c.lineTo(clampedCx, boxY + boxH);
+      c.stroke();
+
+      c.fillStyle = route.ok ? 'rgba(10, 26, 40, 0.96)' : 'rgba(65, 12, 20, 0.96)';
+      c.strokeStyle = route.ok ? CYAN : RED;
+      c.lineWidth = Math.max(1.3, 1.6 * sc);
+      c.shadowColor = route.ok ? CYAN : RED;
+      c.shadowBlur = 12;
+      rr(c, boxX, boxY, boxW, boxH, 5 * sc);
+      c.fill(); c.stroke();
+      c.shadowBlur = 0;
+
+      c.fillStyle = route.ok ? '#ffffff' : '#ffd6da';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(label, clampedCx, boxY + boxH * 0.5);
+      c.restore();
+    }
+
+    /* ルート8の圏外・途絶時の赤い警告ランプアニメーション */
+    function drawRedWarningLamp(c, g, lx, ly, nowMs){
+      var sc = g.scale;
+      var x = g.toX(lx), y = g.toY(ly);
+      var blink = 0.55 + 0.45 * Math.sin(nowMs * 0.014);
+      var ringPhase = (nowMs % 1100) / 1100;
+
+      c.save();
+      c.strokeStyle = 'rgba(255, 59, 78, ' + (1 - ringPhase).toFixed(2) + ')';
+      c.lineWidth = Math.max(1.5, 2.2 * sc);
+      c.beginPath();
+      c.arc(x, y, (6 + ringPhase * 20) * sc, 0, 7);
+      c.stroke();
+
+      c.fillStyle = 'rgba(255, 59, 78, ' + (0.28 * blink).toFixed(2) + ')';
+      c.beginPath();
+      c.arc(x, y, 13 * sc, 0, 7);
+      c.fill();
+
+      c.fillStyle = 'rgba(255, 59, 78, ' + (0.45 + 0.55 * blink).toFixed(2) + ')';
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = Math.max(1.4, 1.8 * sc);
+      c.shadowColor = '#ff3b4e';
+      c.shadowBlur = 16 * blink;
+      c.beginPath();
+      c.arc(x, y, 6.8 * sc, 0, 7);
+      c.fill(); c.stroke();
+      c.shadowBlur = 0;
+
+      var d = 3.0 * sc;
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = Math.max(1.4, 1.7 * sc);
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(x - d, y - d); c.lineTo(x + d, y + d);
+      c.moveTo(x + d, y - d); c.lineTo(x - d, y + d);
+      c.stroke();
+      c.restore();
+    }
+
+    /* セクション6用の棒人間（スマホ＆電波状態アイコン付き）描画ヘルパー */
+    function drawRoutePerson(c, g, lx, floorLy, nowMs, idx, state){
+      // state: 'sender' | 'ble' | 'wait' | 'deadzone'
+      var sc = g.scale;
+      var personH = g.fh * 0.48;
+      var fl = g.toY(floorLy) - 3 * sc;
+      var m = {
+        cx: g.toX(lx),
+        cy: fl - personH * 0.5 - 1.5 * sc,
+        h: personH
+      };
+      var col = BONE, pc = GRAY, ic = 'ng', glow = false, mode = 'walk';
+      if(state === 'sender'){
+        col = RED; pc = RED; ic = 'sos'; glow = true;
+      } else if(state === 'ble'){
+        col = CYAN; pc = CYAN; ic = 'ble'; glow = true;
+      } else if(state === 'deadzone'){
+        col = '#9c8f98'; pc = RED; ic = 'ng'; glow = false;
+      }
+      figure(c, m, 0, nowMs, {
+        col: col,
+        dy: Math.sin(nowMs * 0.002 + idx) * 1.1,
+        glow: glow,
+        icon: ic,
+        pc: pc,
+        mode: mode
+      });
+    }
+
+    function drawFrame(nowMs){
+      c.clearRect(0, 0, W, H);
+      var sc = g.scale;
+      var r = ROUTES[routeIdx];
+      var metrics = buildMetrics(r.pts);
+      var travelU = phase === 'wait' ? 1 : Math.min(1, phaseMs / TRAVEL_MS);
+      var pos = samplePolyline(metrics, travelU);
+      var reached = travelU >= 1;
+
+      building(c, W, H, g, nowMs, 0, LIT, null, null, {
+        showPeople: true,
+        deadzoneAlert: !r.ok && reached
+      });
+
+      // ルート全体の薄いガイド点線
+      c.save();
+      c.strokeStyle = r.ok ? 'rgba(111, 216, 255, 0.22)' : 'rgba(255, 59, 78, 0.24)';
+      c.lineWidth = Math.max(1, 1.2 * sc);
+      c.setLineDash([4 * sc, 4 * sc]);
+      c.beginPath();
+      r.pts.forEach(function(p, i){
+        if(i === 0) c.moveTo(g.toX(p[0]), g.toY(p[1]));
+        else c.lineTo(g.toX(p[0]), g.toY(p[1]));
+      });
+      c.stroke();
+      c.restore();
+
+      // 進行中のアクティブ電波ライン（破線フロー）
+      var isRedTail = !r.ok && (pos.vis.length - 1 >= r.breakIdx);
+      c.save();
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      c.setLineDash([6 * sc, 5 * sc]);
+      c.lineDashOffset = -(nowMs * 0.032) * sc;
+
+      if(isRedTail){
+        c.strokeStyle = CYAN;
+        c.lineWidth = Math.max(2.2, 2.8 * sc);
+        c.shadowColor = CYAN;
+        c.shadowBlur = 8;
+        c.beginPath();
+        for(var i = 0; i <= r.breakIdx; i++){
+          var pt = r.pts[i];
+          if(i === 0) c.moveTo(g.toX(pt[0]), g.toY(pt[1]));
+          else c.lineTo(g.toX(pt[0]), g.toY(pt[1]));
+        }
+        c.stroke();
+
+        c.strokeStyle = RED;
+        c.shadowColor = RED;
+        c.shadowBlur = 10;
+        c.beginPath();
+        c.moveTo(g.toX(r.pts[r.breakIdx][0]), g.toY(r.pts[r.breakIdx][1]));
+        for(var j = r.breakIdx + 1; j < pos.vis.length; j++){
+          c.lineTo(g.toX(pos.vis[j][0]), g.toY(pos.vis[j][1]));
+        }
+        c.stroke();
+      } else {
+        c.strokeStyle = CYAN;
+        c.lineWidth = Math.max(2.2, 2.8 * sc);
+        c.shadowColor = CYAN;
+        c.shadowBlur = 8;
+        c.beginPath();
+        pos.vis.forEach(function(pt, i){
+          if(i === 0) c.moveTo(g.toX(pt[0]), g.toY(pt[1]));
+          else c.lineTo(g.toX(pt[0]), g.toY(pt[1]));
+        });
+        c.stroke();
+      }
+      c.restore();
+
+      // 経由ポイントの波紋トリガー
+      r.wps.forEach(function(wpIdx){
+        var wp = r.pts[wpIdx];
+        var d = Math.hypot(pos.x - wp[0], pos.y - wp[1]);
+        if(!firedWps[wpIdx] && (wpIdx === 0 || d < 5 || pos.vis.length - 1 > wpIdx)){
+          firedWps[wpIdx] = true;
+          ripples.push({lx: wp[0], ly: wp[1], t0: nowMs, col: wpIdx === 0 ? RED : CYAN});
+        }
+      });
+
+      if(reached && !reachedFired){
+        reachedFired = true;
+        var endPt = r.pts[r.pts.length - 1];
+        ripples.push({lx: endPt[0], ly: endPt[1], t0: nowMs, col: r.ok ? CYAN : RED});
+      }
+
+      ripples = ripples.filter(function(rp){ return nowMs - rp.t0 < 1200; });
+      ripples.forEach(function(rp){
+        var u = (nowMs - rp.t0) / 1200;
+        c.save();
+        c.strokeStyle = rp.col;
+        c.globalAlpha = Math.max(0, 1 - u);
+        c.lineWidth = Math.max(1.4, 2.0 * sc);
+        c.beginPath();
+        c.arc(g.toX(rp.lx), g.toY(rp.ly), (4 + u * 22) * sc, 0, 7);
+        c.stroke();
+        c.restore();
+      });
+
+      // 4人の棒人間を各ルート地点に描画
+      // 1人目: Yohゼミ室 (SOS発信者)
+      drawRoutePerson(c, g, 458, 190, nowMs, 0, 'sender');
+      // 2人目: ４Fエントランス (中継者)
+      drawRoutePerson(c, g, 315, 190, nowMs, 1, firedWps[1] ? 'ble' : 'wait');
+      // 3人目: ２Fエレベータ前 (中継者)
+      drawRoutePerson(c, g, 315, 330, nowMs, 2, firedWps[2] ? 'ble' : 'wait');
+      // 4人目: 各ルートの最終目的地にいる受信者
+      var destState = 'wait';
+      if(reached){
+        destState = r.ok ? 'ble' : 'deadzone';
+      }
+      drawRoutePerson(c, g, r.personLx, 400, nowMs, 3, destState);
+
+      // 常時表示の共通3地点ラベル
+      drawCommonLabels(c, g);
+
+      // 先端パケット or 到着時の地点名称・赤ランプ演出
+      var endPt = r.pts[r.pts.length - 1];
+      if(!reached){
+        c.save();
+        c.fillStyle = isRedTail ? RED : CYAN;
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 1.4;
+        c.shadowColor = isRedTail ? RED : CYAN;
+        c.shadowBlur = 12;
+        c.beginPath();
+        c.arc(g.toX(pos.x), g.toY(pos.y), Math.max(4, 5.2 * sc), 0, 7);
+        c.fill(); c.stroke();
+        c.restore();
+      } else {
+        var popElapsed = phase === 'wait' ? (ARRIVE_HOLD_MS + phaseMs) : Math.max(0, phaseMs - TRAVEL_MS);
+        var popScale = Math.min(1, ease(popElapsed / 260));
+
+        if(r.ok){
+          c.save();
+          c.fillStyle = CYAN;
+          c.strokeStyle = '#ffffff';
+          c.lineWidth = 1.6;
+          c.shadowColor = CYAN;
+          c.shadowBlur = 14;
+          c.beginPath();
+          c.arc(g.toX(endPt[0]), g.toY(endPt[1]), Math.max(4.5, 5.8 * sc), 0, 7);
+          c.fill(); c.stroke();
+          c.restore();
+        } else {
+          drawRedWarningLamp(c, g, endPt[0], endPt[1], nowMs);
+        }
+        drawDestinationCallout(c, g, r.personLx, 385, r, Math.max(0.01, popScale));
+      }
+
+      // 下部プログレスバー
+      var barW = W * 0.62, barH = 3, barX = (W - barW) * 0.5, barY = H - 12;
+      c.save();
+      c.fillStyle = 'rgba(255,255,255,0.12)';
+      c.fillRect(barX, barY, barW, barH);
+      c.fillStyle = r.ok ? (phase === 'wait' ? GOLD : CYAN) : RED;
+      c.fillRect(barX, barY, barW * travelU, barH);
+      c.restore();
+    }
+
+    function size(){
+      var r = fit(cv, c);
+      W = r.width;
+      H = r.height;
+      g = geom(W, H);
+    }
+
+    var pl = player(
+      cv.parentNode,
+      function(){
+        size();
+        lastFrameT = performance.now();
+        selectRoute(0);
+      },
+      function(){
+        var now = performance.now();
+        if(lastFrameT === null) lastFrameT = now;
+        var dt = Math.min(100, now - lastFrameT);
+        lastFrameT = now;
+
+        if(!paused){
+          phaseMs += dt;
+          if(phase === 'travel'){
+            if(phaseMs >= TRAVEL_MS + ARRIVE_HOLD_MS){
+              phase = 'wait';
+              phaseMs = 0;
+            }
+          } else if(phase === 'wait'){
+            if(phaseMs >= WAIT_MS){
+              selectRoute(routeIdx + 1);
+            }
+          }
+          updateTelemetry();
+        }
+        drawFrame(now);
+      },
+      function(){
+        size();
+        selectRoute(0);
+        phase = 'wait';
+        phaseMs = 0;
+        updateTelemetry();
+        drawFrame(1000);
+      }
+    );
+
+    if(!reduce){
+      size();
+      selectRoute(0);
+      drawFrame(0);
+    }
+
+    addEventListener('resize', function(){
+      size();
+      drawFrame(performance.now());
+    });
+
+    toggleBtn.onclick = function(){
+      paused = !paused;
+      toggleBtn.textContent = paused ? '再生再開' : '一時停止';
+      if(!paused){
+        lastFrameT = performance.now();
+        pl.wake();
+      }
+    };
+
+    restartBtn.onclick = function(){
+      paused = false;
+      toggleBtn.textContent = '一時停止';
+      lastFrameT = performance.now();
+      selectRoute(0);
+      pl.wake();
+    };
+  })();
+})();
+</script>
+</body>
+</html>
